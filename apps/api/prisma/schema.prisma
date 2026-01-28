@@ -1,0 +1,132 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id            String     @id @default(cuid())
+  email         String?    @unique
+  password      String?    // null when user only uses OAuth
+  name          String?
+  image         String?
+  emailVerified DateTime?
+  accounts      Account[]
+  sessions      Session[]
+  refreshTokens RefreshToken[]
+  aiChats       AIChat[]
+  // plan fields
+  plan          Plan?    @default(TRIAL)
+  planStartedAt DateTime?
+  planExpiresAt DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+// subscription plans for users
+enum Plan {
+  TRIAL
+  BRONZE
+  SILVER
+  GOLD
+}
+
+model Account {
+  id                String @id @default(cuid())
+  userId            String
+  provider          String
+  providerAccountId String
+  type              String
+  access_token      String?
+  refresh_token     String?
+  expires_at        Int?
+  id_token          String?
+  oauth_token_secret String?
+  oauth_token       String?
+  user              User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model RefreshToken {
+  id         String   @id @default(cuid())
+  tokenHash  String   // store hashed refresh token
+  userId     String
+  revoked    Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  expiresAt  DateTime
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// AI chat model used by the frontend's fastapi AI assistant.
+// Each chat belongs to one User and may reference up to two stored files (html and tailwind config)
+// Messages contain the conversation (user/assistant/system) and are stored as separate entities
+// so the frontend can easily fetch messages grouped by sender.
+model AIChat {
+  id         String      @id @default(cuid())
+  userId     String
+  title      String?     // optional title for display
+  model      String?     // which model was used (e.g. gpt-4, gpt-4o etc.)
+  files      ChatFile[]
+  messages   Message[]
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// limited set of file types frontend uses in this project
+enum ChatFileType {
+  HTML
+  TAILWIND_CONFIG
+}
+
+model ChatFile {
+  id        String       @id @default(cuid())
+  chatId    String
+  name      String       // filename or friendly name
+  type      ChatFileType
+  content   String       // the file content (kept as text string)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  chat      AIChat       @relation(fields: [chatId], references: [id], onDelete: Cascade)
+}
+
+// Conversation messages stored per chat.
+// `sender` describes who posted the message; keep it frontend friendly.
+enum MessageSender {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+model Message {
+  id        String         @id @default(cuid())
+  chatId    String
+  sender    MessageSender
+  role      String?        // optional: assistant role or user role metadata
+  content   String         // message text
+  meta      Json?          // optional metadata (tokens, choices, tool outputs, etc.)
+  createdAt DateTime       @default(now())
+
+  chat      AIChat         @relation(fields: [chatId], references: [id], onDelete: Cascade)
+}

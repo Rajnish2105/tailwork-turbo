@@ -1,0 +1,19 @@
+/* Minimal Tailwind placeholder - replace with a real build for production */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* If you don't have a build step, add a few utility fallbacks */
+body {
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    Arial;
+}
+.h1 {
+  font-size: 2rem;
+  font-weight: 700;
+}
